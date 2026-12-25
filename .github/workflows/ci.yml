@@ -1,0 +1,20 @@
+name: Backend verification
+on: [push, pull_request]
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m compileall -q services shared tests
+      - run: docker compose up -d --build
+      - run: |
+          for i in $(seq 1 60); do curl -fsS http://localhost:8080/health && exit 0; sleep 2; done
+          exit 1
+      - run: python tests/verify.py
+      - if: always()
+        run: docker compose logs --tail=100
+      - if: always()
+        run: docker compose down -v
